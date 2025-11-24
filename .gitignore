@@ -1,0 +1,18 @@
+# virtual env
+.venv/
+
+# python cache
+__pycache__/
+*.pyc
+
+# env files (secrets)
+.env
+.env.backup
+
+# data / generated stuff
+uploads/
+db/
+vector_store.pkl
+
+# macOS junk
+.DS_Store

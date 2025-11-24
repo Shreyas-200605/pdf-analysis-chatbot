@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Pdf Analysis (Chatbot)</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #4859a4 0%, #8333d3 100%);
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        .wrapper {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 15px;
+            color: white;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 28px;
+        }
+        .header p {
+            margin: 5px 0 0;
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        .container {
+            display: flex;
+            height: calc(100vh - 140px);
+            background-color: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+        .left-panel {
+            flex: 1;
+            padding: 25px;
+            border-right: 2px solid #e8e8e8;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+        }
+        .right-panel {
+            flex: 2;
+            padding: 25px;
+            display: flex;
+            flex-direction: column;
+            background-color: #fafbfc;
+        }
+        h2 {
+            margin-top: 0;
+            color: #2c3e50;
+        }
+        label {
+            font-weight: 500;
+        }
+        input[type="file"], input[type="text"] {
+            width: 100%;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #dcdde1;
+            margin: 8px 0 12px;
+            font-size: 14px;
+        }
+        button {
+            background: linear-gradient(135deg, #4859a4 0%, #8333d3 100%);
+            color: white;
+            padding: 10px 18px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        button:hover {
+            transform: translateY(-2px);
+        }
+        .pdf-list {
+            list-style: none;
+            padding: 0;
+            margin-top: 10px;
+        }
+        .pdf-list li {
+            background: #ffffff;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 6px;
+            border: 1px solid #e1e8ed;
+            font-size: 14px;
+        }
+        .chat-area {
+            flex: 1;
+            overflow-y: auto;
+            padding-right: 10px;
+        }
+        .chat-message {
+            margin-bottom: 16px;
+        }
+        .question {
+            background: #0984e3;
+            color: white;
+            padding: 10px 12px;
+            border-radius: 10px 10px 10px 4px;
+            margin-bottom: 6px;
+        }
+        .answer {
+            background: #ffffff;
+            padding: 10px 12px;
+            border-radius: 10px 10px 4px 10px;
+            border-left: 4px solid #667eea;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+        }
+        .status {
+            padding: 8px 12px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+        .success { background: #00b894; color: white; }
+        .warning { background: #d63031; color: white; }
+    .college-name{
+            position: fixed;
+            top: 50%;
+            right: 6px;
+            transform: rotate(-90deg) translateY(-50%);
+            transform-origin: right center;
+            font-size: 12px;
+            letter-spacing: 1px;
+            color: rgba(255,255,255,0.6);
+            font-weight: 500;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body>
+<div class="wrapper">
+    <div class="college-name">P.G.D.A.V College</div>
+    <div class="header">
+        <h1>Pdf Analysis (Chatbot)</h1>
+        <p>Made by Shreyas Subhash and Sarthak</p>
+    </div>
+
+    <div class="container">
+        <div class="left-panel">
+            <h2>📄 Upload PDFs</h2>
+
+            <div class="status" id="statusBox" style="display:none"></div>
+
+            <label>Select PDF file:</label>
+            <input type="file" id="pdfFile" accept="application/pdf">
+            <button id="uploadBtn">Upload & Index</button>
+
+            <h3 style="margin-top:20px">Indexed PDFs</h3>
+            <ul class="pdf-list" id="pdfList"></ul>
+        </div>
+
+        <div class="right-panel">
+            <h2>💬 Ask Questions</h2>
+
+            <div class="chat-area" id="chatArea"></div>
+
+            <label>Ask a Question:</label>
+            <input type="text" id="questionInput" placeholder="Type your question here...">
+            <button id="sendBtn">Send</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const uploadBtn = document.getElementById('uploadBtn');
+    const pdfFile = document.getElementById('pdfFile');
+    const pdfList = document.getElementById('pdfList');
+    const statusBox = document.getElementById('statusBox');
+    const sendBtn = document.getElementById('sendBtn');
+    const questionInput = document.getElementById('questionInput');
+    const chatArea = document.getElementById('chatArea');
+    
+    // Clear index button - add it to left panel if not present
+    let clearBtn = document.getElementById('clearIndexBtn');
+    if (!clearBtn) {
+      clearBtn = document.createElement('button');
+      clearBtn.style.marginTop = '12px';
+      clearBtn.textContent = 'Clear History';
+      clearBtn.id = 'clearIndexBtn';
+      document.querySelector('.left-panel').appendChild(clearBtn);
+    }
+    
+    uploadBtn.addEventListener('click', async () => {
+        if (!pdfFile.files[0]) { 
+            statusBox.style.display = 'block';
+            statusBox.className = 'status warning';
+            statusBox.innerText = 'Please choose a PDF first.'; 
+            return;
+        }
+        const formData = new FormData();
+        formData.append('file', pdfFile.files[0]);
+    
+        uploadBtn.disabled = true;
+        uploadBtn.textContent = 'Uploading...';
+    
+        try {
+          const response = await fetch('/upload', { method: 'POST', body: formData });
+          const data = await response.json();
+    
+          statusBox.style.display = 'block';
+          if (data.status === 'ok') {
+              // Show the friendly message coming from server
+              statusBox.className = 'status success';
+              statusBox.innerText = data.message || 'PDF successfully uploaded and processed ✅';
+              // Add file to list (avoid duplicate)
+              if (!Array.from(pdfList.children).some(li => li.textContent === pdfFile.files[0].name)) {
+                  const li = document.createElement('li');
+                  li.textContent = pdfFile.files[0].name;
+                  pdfList.appendChild(li);
+              }
+              // (Optional) log the returned local path for debugging / use
+              console.log('uploaded_file_path:', data.uploaded_file_path);
+          } else {
+              statusBox.className = 'status warning';
+              statusBox.innerText = data.message || 'Failed to index PDF';
+          }
+        } catch (err) {
+          statusBox.style.display = 'block';
+          statusBox.className = 'status warning';
+          statusBox.innerText = 'Upload failed — check console';
+          console.error(err);
+        } finally {
+          uploadBtn.disabled = false;
+          uploadBtn.textContent = 'Upload & Index';
+        }
+    });
+    
+    sendBtn.addEventListener('click', async () => {
+        if (!questionInput.value.trim()) return;
+        addMessage('You', questionInput.value, true);
+    
+        sendBtn.disabled = true;
+        try {
+            const response = await fetch('/ask', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ question: questionInput.value })
+            });
+            const data = await response.json();
+            addMessage('Bot', data.answer || 'No answer found', false);
+            questionInput.value = '';
+        } catch (e) {
+            addMessage('Bot', 'Error contacting server. See console.', false);
+            console.error(e);
+        } finally {
+            sendBtn.disabled = false;
+        }
+    });
+    
+    clearBtn.addEventListener('click', async () => {
+        if (!confirm('Clear local index and uploaded PDFs?')) return;
+        try {
+            const r = await fetch('/clear_index', { method: 'POST' });
+            const j = await r.json();
+            if (j.ok) {
+                // clear UI lists & messages
+                pdfList.innerHTML = '';
+                chatArea.innerHTML = '';
+                statusBox.style.display = 'block';
+                statusBox.className = 'status success';
+                statusBox.innerText = j.message || 'Index cleared';
+                console.log('Index cleared:', j);
+            } else {
+                statusBox.style.display = 'block';
+                statusBox.className = 'status warning';
+                statusBox.innerText = j.message || 'Could not clear index';
+            }
+        } catch (e) {
+            statusBox.style.display = 'block';
+            statusBox.className = 'status warning';
+            statusBox.innerText = 'Error clearing index — see console.';
+            console.error(e);
+        }
+    });
+    
+    // Init: fetch indexed files from server
+    async function loadIndexedFiles(){
+        try {
+            const r = await fetch('/indexed_files');
+            const j = await r.json();
+            (j.files || []).forEach(fname => {
+                if (!Array.from(pdfList.children).some(li => li.textContent === fname)) {
+                    const li = document.createElement('li');
+                    li.textContent = fname;
+                    pdfList.appendChild(li);
+                }
+            });
+        } catch (e) {
+            console.error('Could not load indexed files:', e);
+        }
+    }
+    loadIndexedFiles();
+    
+    function addMessage(sender, text, isUser) {
+        const div = document.createElement('div');
+        div.className = 'chat-message';
+        div.innerHTML = `
+            <div class="${isUser ? 'question' : 'answer'}">
+                <strong>${sender}:</strong> ${text}
+            </div>
+        `;
+        chatArea.appendChild(div);
+        chatArea.scrollTop = chatArea.scrollHeight;
+    }
+    </script>
+    
+</body>
+</html>
